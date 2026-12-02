@@ -1,27 +1,26 @@
 # Homework №3: Vector search engines. Part 1.
 
-## Deadline: 19.12 23:59
+## Deadline: 17.12 23:59
 
 ## 0. Rules
 
 ### How to submit?
 
-- Create a new branch, e.g. hw-3
-- Create a pull request to main/master branch
-- Request a review from both of us (this is counted as a date of submission)
-- Merge the PR once it is approved by at least one of the reviewers
-
-> If the task was sent 5 days before the first deadline, you can receive comments to address in order to improve the final mark
+- Use the private GitHub repository you created for HW1. Make sure [joein](https://github.com/joein) and all course assistants are collaborators.
+- Complete this assignment in its own branch (e.g., `hw-3`).
+- Create a pull request to the `main` or `master` branch.
+- Request a review from all reviewers. **The date you request a review counts as your submission date.**
+- Merge the PR once it has been approved by at least one reviewer.
 
 ### Task requirements
 
-- Have a clean repository (no data in the repo, no .idea and other garbage, etc.)
-- Write clean well-structured code (pre-commit hooks, ruff, type hints, etc.)
-- Python version: 3.10+
-- Package manager: uv
-- Create a new dependency group, e.g. hw3, common dependencies can be put without a group.
-- Readme with a description of how to install dependencies, download the data and run the code. **Hint**: try installing it in a fresh environment.
-- **HW should be uploaded in .py files**
+- Keep your repository clean. Commit the JSONL files required by this assignment and leave datasets, generated indexes, `.idea` directories, and other unnecessary files out of the repository.
+- Write clean, well-structured code (pre-commit hooks, Ruff, type hints, etc.).
+- Python version: **3.13+**
+- Package manager: **uv**
+- Ensure that HW3 dependencies can be installed separately (e.g., using a separate `pyproject.toml` or a uv workspace).
+- Include a README with instructions for installing dependencies, downloading the dataset, and running the code. Hint: try following your own instructions in a fresh environment.
+- Submit your Python code as `.py` files.
 
 ## 1. Preparing the data
 
