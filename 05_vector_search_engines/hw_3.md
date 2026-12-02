@@ -26,7 +26,7 @@
 
 In this hw you'll try building ANN search pipelines with Qdrant, as well as check other capabilities vector search engines have.
 
-Overall, you'll need to run the same experiments as in [hw2](https://github.com/joein/vector-search-course/blob/main/03_ann/hw_2.md), use CRUD operations, modify your collection and restore it from a snapshot.
+Overall, you'll need to run the same experiments as in [hw2](../03_ann/hw_2.md), use CRUD operations, modify your collection and restore it from a snapshot.
 
 ### 1.1 Download the data 
 

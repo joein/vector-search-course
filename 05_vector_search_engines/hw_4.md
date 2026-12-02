@@ -1,6 +1,6 @@
 # Homework №4: Vector search engines. Part 2.
 
-## Deadline: 19.12 23:59
+## Deadline: 17.12 23:59
 
 ## 0. Rules
 
@@ -115,4 +115,4 @@ Feel free to add new fields to the generator if you'd like.
 Try building filters for each of the datatypes (not for all at once), with `must`, `must_not`, `should` clauses.
 Some of the fields might have the same type, build at least 10 different filters.
 
-You can find all the available filters and conditions in [Qdrant's documentation](https://qdrant.tech/documentation/concepts/filtering/?q=filter)
+You can find all the available filters and conditions in [Qdrant's documentation](https://qdrant.tech/documentation/search/filtering/?q=filter)
