@@ -6,107 +6,81 @@
 
 ### How to submit?
 
-- Create a new branch, e.g. hw-6
-- Create a pull request to main/master branch
-- Request a review from both of us (this is counted as a date of submission)
-- Merge the PR once it is approved by at least one of the reviewers
+- Use the private GitHub repository you created for HW1. Make sure [joein](https://github.com/joein) and all course assistants are collaborators.
+- Complete this assignment on its own branch (e.g., `hw-6`).
+- Create a pull request to the `main` or `master` branch.
+- Request a review from all reviewers. **The date you request a review counts as your submission date.**
+- Merge the PR once at least one reviewer has approved it.
 
 ### Task requirements
 
-- Have a clean repository (no data in the repo, no .idea and other garbage, etc.)
-- Write clean well-structured code (pre-commit hooks, ruff, type hints, etc.)
-- Python version: 3.10+
-- Package manager: uv
-- Create a new dependency group, e.g. hw6, common dependencies can be put without a group.
-- Readme with a description of how to install dependencies, download the data and run the code. **Hint**: try installing it in a fresh environment.
-- **HW should be uploaded in .py files**
+- Keep your repository clean. Commit source code and required results. Keep datasets, model caches, and IDE files out of the repository.
+- Write clean, well-structured code with pre-commit hooks, Ruff, and type hints.
+- Use **Python 3.13+** and **uv**. Make it possible to install HW6 dependencies separately (e.g., with a separate `pyproject.toml` or a uv workspace).
+- Include a README with instructions for installing dependencies, downloading data, and running the code.
+- Submit your Python code as `.py` files and your benchmark results and conclusions in `report.md`.
 
 ## 1. Preparing the data
 
-Download [SciFact](https://huggingface.co/datasets/mteb/scifact) dataset.
+Use the same [SciFact](https://huggingface.co/datasets/mteb/scifact) dataset as in HW5. It has three configs.
 
-The dataset consists of 3 parts: `default`, `corpus` and `queries`.
+- `corpus` contains the documents with `_id`, `title`, and `text`.
+- `queries` contains the queries with `_id` and `text`.
+- `default` contains the expected search results in its `train` and `test` splits. Each row has a `query-id`, the `corpus-id` of a relevant document, and a `score` of 1.
 
-`corpus` records consist of `_id`, `title`, and `text`, while `queries` consist just of `_id` and `text`.
-`default` contains search results with `query-id`, `corpus-id` and the corresponding binary `score`.
-In this particular dataset, `score` contains only 1.
-
+For Section 2, use the `test` split of `default` to compute [MRR@10](https://en.wikipedia.org/wiki/Mean_reciprocal_rank). Evaluate only the queries listed in that split. Section 3 uses both splits.
 
 ## 2. Building hybrid search
 
 ### 2.1 Uploading the data
 
-- Create a collection called `hw6`, configure dense and sparse vector for it. Let's use `"sentence-transformers/all-minilm-l6-v2"` and `"Qdrant/bm25"` for now. Don't forget to add `Modifier.IDF` to the config.  
-- Upload points to the collection. Attach original data (`_id`, `title`, `text`) to the points as payload.
+Use Qdrant and `qdrant-client` version 1.20 or later.
+
+- Create a collection called `hw6` with a named dense vector for `sentence-transformers/all-MiniLM-L6-v2`.
+- Upload the corpus with the dense vectors and store the original `_id`, `title`, and `text` in each point's payload.
+- Create a full-text payload index with BM25 scoring on the `text` field.
 
 ### 2.2 Hybrid search
 
-Let's try implementing different strategies of building hybrid search.
+Use the same candidate limits throughout Section 2. For each query, retrieve up to 10 candidates from dense search and up to 10 from the BM25 payload index on `text`. Return up to 10 results after fusion or reranking.
 
 #### 2.2.1 Fusion
-For each record from `queries`:
-Search for 10 nearest neighbours to the current query with dense and sparse embeddings simultaneously, fuse them with `RRF` and `DBSF`. (Use `RrfQuery` and try out several `k` values).
 
-Use [MRR](https://en.wikipedia.org/wiki/Mean_reciprocal_rank) for evaluation.
-No need to save the results, but they should be around `0.5-0.65` 
-
-Just write the MRR you've computed as a comment.
-
+Use Qdrant to fuse the dense and BM25 candidate lists. Compare RRF and DBSF. Use `RrfQuery` to try several values of `k` and report them alongside the results.
 
 #### 2.2.2 Late interaction
 
-Create another collection (don't delete the first one, we'll reuse it later), configure `ColBERT` vectors.
-We'll only do rescoring with ColBERT, in order not to build the HNSW graph and spend time and resources, set `m=0` for ColBERT (and only for it) to disable its graph construction.
-Though, since we probably won't have enough points to pass optimizer's threshold, the HNSW graph won't be build anyway.
+Create a second collection with the same dense vector field and BM25 payload index on `text`, plus a ColBERT multivector field. Use MaxSim for ColBERT. Set HNSW `m=0` on the ColBERT field because it only reranks candidates retrieved by the first stage. Upload the same documents with their dense vectors, ColBERT vectors, and original payloads.
 
-Upload the data the same way, but this time with ColBERT.
-
-Do the same thing as in 2.2.1, rescore with ColBERT instead of fusion.
+Choose any ColBERT model and use it to rerank the candidates from both retrieval methods in Qdrant.
 
 #### 2.2.3 Cross-encoders
 
-We've tried rescoring with the embedding-based models, let's try using a dedicated reranking model now. 
+Dense similarity and BM25 scores are on different scales, so sorting the two lists by their raw scores can give a misleading ranking. A cross-encoder can score every query–document pair on the same scale. Run it after retrieving candidates from Qdrant.
 
-Qdrant's `query_points` does not provide an interface to do reranking with cross-encoders.
-So, you'd need to run your query first, and then manually apply cross-encoders to rerank the results.
-`query_points` returns a **sorted** list of **scored** points. 
+Choose any cross-encoder reranker. Score the union of the dense and BM25 payload-index candidates from `hw6`, then return up to 10 results ranked by the cross-encoder score.
 
-When dense and sparse models are used together, their scores come from different distributions. 
-As a result, the absolute values are not directly comparable: it is unclear how important a given score is for each model, which makes straightforward sorting unreliable.
+With both prefetches, you can use `SampleQuery` to get their candidates in random order before reranking.
 
-For this reason, when at least one prefetch is provided, `query_points` requires you to explicitly define how the results from different models should be fused.
-
-There is, however, a practical workaround: you can use `SampleQuery` to retrieve points in a _random_ order. 
-The sampled candidates can then be reranked using a cross-encoder, which produces a single, comparable relevance score across all candidates.
-
-Search like you did before, but rerank with a cross-encoder of your choice.
+In `report.md`, compare MRR@10 for RRF, DBSF, ColBERT, and the cross-encoder. Record the reranker model names and explain which method performed best in your run.
 
 ## 3. Competition
 
-Since we’re running short on time before the course ends, let’s add an option to earn extra points toward your final grade.
+Build a search pipeline that exceeds **0.69 MRR@10** to qualify for bonus points. Combine the `train` and `test` splits of `default` and evaluate on all queries listed in them.
 
-Your task is to build a search pipeline and push accuracy as high as you can - minimum score to beat is `0.69`.
-Train and test parts of the dataset are publicly available, thus, let's just combine them and evaluate the whole thing.
+- Use at most five models total, including retrieval models and rerankers. A single-stage pipeline is allowed.
+- Exclude models specifically fine-tuned on SciFact and models on the scale of 8B parameters.
+- After precomputing embeddings, keep end-to-end CPU search time at or below 1.5 seconds per query. Include candidate retrieval, fusion, and reranking where used.
+- Keep the code for experiments that did not improve your score.
+- Save the final results in `final_hybrid_results.jsonl` with fields `MRR` (MRR@10), `QPS`, and `total_search_time` (seconds).
 
-Constraints:
+We’ll share current leaderboard results in the course channel on request.
 
-Use at most 5 models total (of any type: dense, sparse, rerankers, etc.). It can also be one-stage pipeline if you'd like.
-P.S. don't use a model specifically fine-tuned for `SciFact` like (https://huggingface.co/Y-Research-Group/CSR-NV_Embed_v2-Retrieval-SciFACT)
-
-After embeddings are precomputed, search time on CPU must be ≤ 1.5s end-to-end. (Real systems are often far stricter—think tens of milliseconds—but 1.5s is our limit.)
-
-Don’t use huge “monster” models (e.g., ~8B parameters).
-
-Do not delete experiments that did not improve the score, leave them in the code.
-Save the final results in `final_hybrid_results.jsonl`, each record should contain `MRR`, `QPS`, `total_search_time`.
-
-Leaderboard
-There won’t be a public online leaderboard, but we can post the current best results in the course channel whenever someone asks.
-
-1st place gets 2 points to the final grade.
-2nd place gets 1.5 points to the final grade.
-3rd place gets 1 point.
-4th and 5th - 0.75
-6-10 - 0.5
-10-15 - 0.25
-16-... - sorry...
+| Place | Bonus points |
+| --- | ---: |
+| 1 | 2 |
+| 2 | 1.5 |
+| 3 | 1 |
+| 4–5 | 0.75 |
+| 6–10 | 0.5 |
+| 11–15 | 0.25 |
