@@ -1,6 +1,6 @@
 # Homework №6: Hybrid search
 
-## Deadline: 25.12 23:59
+## Deadline: 20.12 23:59
 
 ## 0. Rules
 

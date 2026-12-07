@@ -1,6 +1,6 @@
 # Homework №4: Vector search engines. Part 2.
 
-## Deadline: 17.12 23:59
+## Deadline: 20.12 23:59
 
 ## 0. Rules
 
